@@ -77,6 +77,7 @@ package "Çekirdek — Mehmet Ali, Adım 1" #DEEBF7 {
     unit_volume_m3
     {abstract} handling_profile()
   }
+  class StandardProduct
   class FragileProduct
   class ColdChainProduct
   class Shelf {
@@ -119,6 +120,7 @@ package "Simülasyon — Dilara, Adım 4" #EDE4F5 {
   }
 }
 
+Product <|-- StandardProduct
 Product <|-- FragileProduct
 Product <|-- ColdChainProduct
 Warehouse *-- Shelf

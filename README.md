@@ -2,7 +2,7 @@
 
 Bir e-ticaret veya lojistik deposundaki siparişin alınmasından, ürünlerin raflardan toplanmasına, stok takibinden kargolanmasına kadar geçen süreci simüle eder. Sadece veritabanı kaydı tutmaz; kurallar, durumlar ve otomatik tetikleyicilerle çalışır.
 
-Dil: Python 3.11+. Çalışma sırası bayrak yarışıdır. Bu depo şu an **Adım 0**'dır: ortak sözleşme. Somut iş sınıfları sonraki adımlarda, kendi sahiplerinde yazılır.
+Dil: Python 3.11+. Çalışma sırası bayrak yarışıdır. Depoda **Adım 0** sözleşmesi ve **Adım 1** çekirdek nesneleri var. Ayrıntı: [Adım1.md](Adım1.md).
 
 ## Sahiplik
 
@@ -36,7 +36,7 @@ Durum geçişini `if` zinciri değil, Adım 3'teki durum sınıfları yönetir. 
 - Rezervasyon ya tamamen tutulur ya hiç tutulmaz. Yetmeyen kalemde `OutOfStockException` fırlatılır.
 - `find_stock` sıra sözü vermez. FIFO `received_at`, en yakın raf `aisle` / `bay` ile kendi stratejisinde sıralanır.
 - Kargo firması, ürün sınıfına dallanmadan `OrderLine.handling` profiline bakar. Firmayı `IShippingStrategy` seçer.
-- `Product` sıradan üründür. `FragileProduct` ve `ColdChainProduct` yalnızca taşıma profilini değiştirir. Bu sınıflar Adım 1'de yazılır.
+- `Product` soyut tabandır. Sıradan ürün `StandardProduct` olur. `FragileProduct` ve `ColdChainProduct` taşıma profilini kendileri döndürür.
 - İş sınıfları ekrana basmaz. Kritik stok, `IStockObserver.on_stock_critical` ile yayınlanır. Simülasyon katmanı bu olayı Adım 4'te gösterir.
 
 ## Diyagram
@@ -46,7 +46,7 @@ Durum geçişini `if` zinciri değil, Adım 3'teki durum sınıfları yönetir. 
 
 ## Test
 
-İş kuralını doğrulamaz. Arayüzlerin kurulamadığını ve sahte bir sınıfın sözleşmeyi tatmin edebildiğini kontrol eder.
+`tests/test_contracts.py` arayüz iskeletini, `tests/test_domain.py` Adım 1 kurallarını doğrular.
 
 ```powershell
 $env:PYTHONPATH = "src"

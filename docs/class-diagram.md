@@ -75,6 +75,7 @@ classDiagram
         +unit_volume_m3
         +handling_profile()
     }
+    class StandardProduct
     class FragileProduct
     class ColdChainProduct
     class Shelf {
@@ -112,6 +113,7 @@ classDiagram
         +select(order, providers)
     }
 
+    Product <|-- StandardProduct
     Product <|-- FragileProduct
     Product <|-- ColdChainProduct
     Warehouse o-- Shelf
