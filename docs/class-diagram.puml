@@ -1,0 +1,160 @@
+@startuml otonom-depo-adim-0
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+title Otonom Depo — Adım 0 sınıf diyagramı
+
+note as N1
+  İş sınıfları ekrana yazmaz.
+  Kritik adım olay olarak yayınlanır;
+  basımı FulfillmentFacade dinler.
+end note
+
+package "Sözleşme — Adım 0" #EAF3DE {
+  enum OrderStatus {
+    PENDING
+    PICKING
+    PACKED
+    SHIPPED
+    CANCELLED
+  }
+  enum HandlingProfile {
+    STANDARD
+    FRAGILE
+    COLD_CHAIN
+  }
+  class OrderLine <<value>> {
+    sku
+    quantity
+    unit_weight_kg
+    unit_volume_m3
+    handling
+  }
+  class Address <<value>>
+  class ShelfStock <<value>> {
+    shelf_id
+    quantity
+    received_at
+    aisle
+    bay
+  }
+  class StockAlert <<value>>
+  class Shipment <<value>>
+  interface IOrder {
+    order_id
+    status
+    lines
+    destination
+    request_transition(target)
+  }
+  interface IInventoryService {
+    available_quantity(sku)
+    reserve(order_id, lines)
+    release_reservation(id)
+    commit_reservation(id)
+    receive_stock(sku, qty)
+    find_stock(sku)
+    attach(observer)
+  }
+  interface IStockObserver {
+    on_stock_critical(alert)
+  }
+  interface IShippingProvider {
+    carrier_name
+    can_ship(order)
+    create_shipment(order)
+  }
+  class OutOfStockException
+  class InvalidOrderTransitionError
+  class ShelfCapacityError
+  class ShippingRejectedError
+}
+
+package "Çekirdek — Mehmet Ali, Adım 1" #DEEBF7 {
+  abstract class Product {
+    sku
+    name
+    unit_weight_kg
+    unit_volume_m3
+    {abstract} handling_profile()
+  }
+  class FragileProduct
+  class ColdChainProduct
+  class Shelf {
+    shelf_id
+    aisle
+    bay
+    max_weight_kg
+    max_volume_m3
+  }
+  class Warehouse
+  class Order
+  class ProductFactory <<Factory>>
+  class OrderBuilder <<Builder>>
+}
+
+package "Stok — Nergis, Adım 2" #FFF2CC {
+  class InventoryManager
+}
+
+package "Sipariş — Ziya, Adım 3" #F8E6E0 {
+  interface IOrderState {
+    handle(order, target)
+  }
+  class PendingState
+  class PickingState
+  class PackedState
+  class ShippedState
+  class CancelledState
+  interface IPickingStrategy {
+    arrange(placements)
+  }
+  class FifoStrategy
+  class NearestShelfStrategy
+}
+
+package "Simülasyon — Dilara, Adım 4" #EDE4F5 {
+  class FulfillmentFacade <<Facade>>
+  interface IShippingStrategy {
+    select(order, providers)
+  }
+}
+
+Product <|-- FragileProduct
+Product <|-- ColdChainProduct
+Warehouse *-- Shelf
+ProductFactory --> Product
+OrderBuilder --> Order
+Order ..|> IOrder
+Order o-- OrderLine
+Order --> OrderStatus
+Order --> IOrderState
+OrderLine --> HandlingProfile
+Product --> HandlingProfile
+IOrder ..> InvalidOrderTransitionError
+IOrderState <|.. PendingState
+IOrderState <|.. PickingState
+IOrderState <|.. PackedState
+IOrderState <|.. ShippedState
+IOrderState <|.. CancelledState
+PickingState --> IPickingStrategy
+IPickingStrategy <|.. FifoStrategy
+IPickingStrategy <|.. NearestShelfStrategy
+InventoryManager ..|> IInventoryService
+InventoryManager --> Warehouse
+InventoryManager --> IStockObserver
+IInventoryService ..> OutOfStockException
+IInventoryService ..> ShelfCapacityError
+IShippingProvider ..> ShippingRejectedError
+IShippingProvider ..> Shipment
+FulfillmentFacade --> IOrder
+FulfillmentFacade --> IInventoryService
+FulfillmentFacade --> IShippingStrategy
+IShippingStrategy --> IShippingProvider
+
+note bottom of IOrder
+  SHIPPED ve CANCELLED terminaldir.
+  İleri geçiş tek adımdır.
+  Rezervasyon yokken PACKED olunamaz.
+end note
+
+@enduml

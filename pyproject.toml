@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "otonom-depo"
+version = "0.1.0"
+description = "Otonom depo ve sipariş karşılama simülasyonu — ortak sözleşme (Adım 0)"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]
