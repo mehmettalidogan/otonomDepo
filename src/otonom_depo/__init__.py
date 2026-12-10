@@ -1,6 +1,7 @@
 """Otonom depo simülasyonu.
 
-Adım 0 ortak sözleşmeyi, Adım 1 ürün, raf, depo ve sipariş gövdelerini taşır.
+Adım 0 ortak sözleşmeyi, Adım 1 ürün, raf, depo ve sipariş gövdelerini,
+Adım 2 ise stok yönetimi ve otomatik tedarik gözlemcilerini taşır.
 """
 
 from otonom_depo.contracts import (
@@ -35,15 +36,22 @@ from otonom_depo.domain import (
     build_demo_order,
     load_demo_warehouse,
 )
+from otonom_depo.inventory import (
+    AutoRestockObserver,
+    InventoryManager,
+    SupplyOrder,
+)
 
 __all__ = [
     "Address",
+    "AutoRestockObserver",
     "HandlingProfile",
     "IInventoryService",
     "IOrder",
     "IShippingProvider",
     "IStockObserver",
     "InvalidOrderTransitionError",
+    "InventoryManager",
     "OrderLine",
     "OrderStatus",
     "OutOfStockException",
@@ -52,6 +60,7 @@ __all__ = [
     "Shipment",
     "ShippingRejectedError",
     "StockAlert",
+    "SupplyOrder",
     "UnknownReservationError",
     "ColdChainProduct",
     "FragileProduct",

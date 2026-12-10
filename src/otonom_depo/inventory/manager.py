@@ -1,0 +1,230 @@
+"""Stok yönetimi, atomik rezervasyon ve kritik eşik bildirimi (Adım 2)."""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from otonom_depo.contracts import (
+    IInventoryService,
+    IStockObserver,
+    OrderLine,
+    OutOfStockException,
+    ShelfCapacityError,
+    ShelfStock,
+    StockAlert,
+    UnknownReservationError,
+)
+from otonom_depo.domain import Shelf, Warehouse
+
+
+def _text(value: str, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} boş olamaz")
+    return value.strip()
+
+
+def _positive_int(value: object, label: str) -> int:
+    if type(value) is not int or value <= 0:
+        raise ValueError(f"{label} pozitif tam sayı olmalı")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class _Reservation:
+    """Aktif stok kilidi. Yalnızca kesim veya iptal edilene kadar yaşar."""
+
+    reservation_id: str
+    order_id: str
+    items: tuple[tuple[str, int], ...]
+
+
+class InventoryManager(IInventoryService):
+    """Fiziksel depo üzerinde rezervasyon, stok düşümü ve kritik eşik takibi yapar.
+
+    İş kuralları gereği ekrana basmaz; kritik stok düşümünü kayıtlı
+    `IStockObserver` nesnelerine `StockAlert` olarak yayınlar.
+    """
+
+    __slots__ = (
+        "_warehouse",
+        "_clock",
+        "_reservations",
+        "_thresholds",
+        "_observers",
+        "_sequence",
+    )
+
+    def __init__(
+        self,
+        warehouse: Warehouse,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        if not isinstance(warehouse, Warehouse):
+            raise ValueError("depo Warehouse olmalı")
+        self._warehouse = warehouse
+        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._reservations: dict[str, _Reservation] = {}
+        self._thresholds: dict[str, int] = {}
+        self._observers: list[IStockObserver] = []
+        self._sequence = 0
+
+    def available_quantity(self, sku: str) -> int:
+        """Rezerve edilmemiş satılabilir miktar (fiziksel stok - aktif rezervasyonlar)."""
+
+        clean_sku = _text(sku, "sku")
+        physical = self._warehouse.quantity_of(clean_sku)
+        reserved = self.reserved_quantity(clean_sku)
+        return max(0, physical - reserved)
+
+    def reserved_quantity(self, sku: str) -> int:
+        """SKU için aktif rezervasyonlarda kilitli toplam miktar."""
+
+        clean_sku = _text(sku, "sku")
+        total = 0
+        for reservation in self._reservations.values():
+            for item_sku, quantity in reservation.items:
+                if item_sku == clean_sku:
+                    total += quantity
+        return total
+
+    def reserve(self, order_id: str, lines: Sequence[OrderLine]) -> str:
+        """Kalemlerin tamamını atomik olarak siparişe kilitler.
+
+        Herhangi bir SKU için satılabilir stok yetersizse `OutOfStockException`
+        fırlatır ve hiçbir kalem için kısmi rezervasyon bırakmaz.
+        """
+
+        clean_order_id = _text(order_id, "sipariş kimliği")
+        stored = tuple(lines)
+        if not stored or any(not isinstance(line, OrderLine) for line in stored):
+            raise ValueError("en az bir geçerli sipariş kalemi gerekli")
+
+        requested_by_sku: dict[str, int] = {}
+        for line in stored:
+            requested_by_sku[line.sku] = requested_by_sku.get(line.sku, 0) + line.quantity
+
+        for sku, requested in requested_by_sku.items():
+            available = self.available_quantity(sku)
+            if requested > available:
+                raise OutOfStockException(sku, requested=requested, available=available)
+
+        self._sequence += 1
+        reservation_id = f"RSV-{self._sequence:04d}"
+        self._reservations[reservation_id] = _Reservation(
+            reservation_id=reservation_id,
+            order_id=clean_order_id,
+            items=tuple(requested_by_sku.items()),
+        )
+        return reservation_id
+
+    def release_reservation(self, reservation_id: str) -> None:
+        """Aktif rezervasyonu iptal edip kilitli stoğu serbest bırakır."""
+
+        key = self._lookup_key(reservation_id)
+        if key not in self._reservations:
+            raise UnknownReservationError(reservation_id)
+        del self._reservations[key]
+
+    def commit_reservation(self, reservation_id: str) -> None:
+        """Rezervasyonu kesin fiziksel stok düşümüne çevirir ve eşikleri denetler."""
+
+        key = self._lookup_key(reservation_id)
+        reservation = self._reservations.get(key)
+        if reservation is None:
+            raise UnknownReservationError(reservation_id)
+
+        for sku, quantity in reservation.items:
+            physical = self._warehouse.quantity_of(sku)
+            if physical < quantity:
+                raise OutOfStockException(sku, requested=quantity, available=physical)
+
+        for sku, quantity in reservation.items:
+            self._deduct_from_warehouse(sku, quantity)
+        del self._reservations[key]
+
+        for sku, _ in reservation.items:
+            self._notify_if_critical(sku)
+
+    def receive_stock(self, sku: str, quantity: int) -> None:
+        """Tedarik girişini kapasitesi uygun ilk rafa yerleştirir."""
+
+        clean_sku = _text(sku, "sku")
+        amount = _positive_int(quantity, "miktar")
+        self._warehouse.product(clean_sku)
+        received_at = self._clock()
+        if received_at.tzinfo is None:
+            raise ValueError("received_at saat dilimi taşımalı")
+
+        for shelf in self._candidate_shelves(clean_sku):
+            try:
+                self._warehouse.place(clean_sku, amount, shelf.shelf_id, received_at)
+                return
+            except ShelfCapacityError:
+                continue
+
+        raise ShelfCapacityError(clean_sku, amount)
+
+    def find_stock(self, sku: str) -> tuple[ShelfStock, ...]:
+        """SKU'nun miktarı sıfırdan büyük raf yerleşimlerini döndürür."""
+
+        clean_sku = _text(sku, "sku")
+        return tuple(row for row in self._warehouse.placements_of(clean_sku) if row.quantity > 0)
+
+    def set_reorder_threshold(self, sku: str, threshold: int) -> None:
+        """SKU için kritik stok eşiğini tanımlar."""
+
+        clean_sku = _text(sku, "sku")
+        if type(threshold) is not int or threshold < 0:
+            raise ValueError("eşik negatif olamaz")
+        self._thresholds[clean_sku] = threshold
+
+    def attach(self, observer: IStockObserver) -> None:
+        """Kritik stok gözlemcisi kaydeder."""
+
+        if not isinstance(observer, IStockObserver):
+            raise ValueError("gözlemci IStockObserver olmalı")
+        if observer not in self._observers:
+            self._observers.append(observer)
+
+    def detach(self, observer: IStockObserver) -> None:
+        """Kritik stok gözlemcisinin kaydını siler."""
+
+        if observer in self._observers:
+            self._observers.remove(observer)
+
+    @staticmethod
+    def _lookup_key(reservation_id: str) -> str:
+        if not isinstance(reservation_id, str):
+            raise ValueError("rezervasyon kimliği metin olmalı")
+        return reservation_id.strip()
+
+    def _deduct_from_warehouse(self, sku: str, quantity: int) -> None:
+        placements = sorted(
+            self._warehouse.placements_of(sku),
+            key=lambda row: (row.received_at, row.aisle, row.bay, row.shelf_id),
+        )
+        remaining = quantity
+        for row in placements:
+            if remaining == 0:
+                break
+            used = min(row.quantity, remaining)
+            self._warehouse.take(sku, used, row.shelf_id)
+            remaining -= used
+
+    def _notify_if_critical(self, sku: str) -> None:
+        threshold = self._thresholds.get(sku)
+        if threshold is None:
+            return
+        available = self.available_quantity(sku)
+        if available < threshold:
+            alert = StockAlert(sku=sku, available_quantity=available, threshold=threshold)
+            for observer in tuple(self._observers):
+                observer.on_stock_critical(alert)
+
+    def _candidate_shelves(self, sku: str) -> tuple[Shelf, ...]:
+        shelves: tuple[Shelf, ...] = tuple(self._warehouse._shelves.values())
+        existing_ids = {row.shelf_id for row in self._warehouse.placements_of(sku)}
+        preferred = [shelf for shelf in shelves if shelf.shelf_id in existing_ids]
+        others = [shelf for shelf in shelves if shelf.shelf_id not in existing_ids]
+        return tuple(preferred + others)
