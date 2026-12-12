@@ -1,7 +1,7 @@
 """Sipariş ve onu kuran builder.
 
-Durum sınıfları Adım 3'te bağlanır. Buradaki bekçi yalnızca Adım 0'da
-kilitlenen geçişleri uygular.
+Geçiş kararını Adım 3'teki durum sınıfları (State kalıbı) verir. Order isteği
+o anki durum nesnesine iletir; kendisi `if` zinciriyle durum sormaz.
 """
 
 from collections.abc import Sequence
@@ -9,44 +9,17 @@ from collections.abc import Sequence
 from otonom_depo.contracts import (
     Address,
     IOrder,
-    InvalidOrderTransitionError,
     OrderLine,
     OrderStatus,
 )
 from otonom_depo.domain.product import Product
-
-
-class _ContractTransitionGuard:
-    """Terminal durum, tek adımlı ileri yol ve paketlenmeden önce rezervasyon."""
-
-    _FORWARD = {
-        OrderStatus.PENDING: OrderStatus.PICKING,
-        OrderStatus.PICKING: OrderStatus.PACKED,
-        OrderStatus.PACKED: OrderStatus.SHIPPED,
-    }
-    _CANCELLABLE = frozenset({OrderStatus.PENDING, OrderStatus.PICKING, OrderStatus.PACKED})
-
-    def check(
-        self,
-        order_id: str,
-        current: OrderStatus,
-        target: OrderStatus,
-        has_reservation: bool,
-    ) -> None:
-        if target is OrderStatus.CANCELLED:
-            if current not in self._CANCELLABLE:
-                raise InvalidOrderTransitionError(order_id, current, target)
-            return
-        if self._FORWARD.get(current) is not target:
-            raise InvalidOrderTransitionError(order_id, current, target)
-        if target is OrderStatus.PACKED and not has_reservation:
-            raise InvalidOrderTransitionError(order_id, current, target)
+from otonom_depo.states import IOrderState, initial_state
 
 
 class Order(IOrder):
     """Kalemleri kurulurken dondurulmuş sipariş. Ekrana yazmaz."""
 
-    __slots__ = ("_order_id", "_destination", "_lines", "_status", "_reservation_id", "_guard")
+    __slots__ = ("_order_id", "_destination", "_lines", "_state", "_reservation_id")
 
     def __init__(self, order_id: str, destination: Address, lines: Sequence[OrderLine]) -> None:
         if not isinstance(order_id, str) or not order_id.strip():
@@ -59,9 +32,8 @@ class Order(IOrder):
         self._order_id = order_id.strip()
         self._destination = destination
         self._lines = stored
-        self._status = OrderStatus.PENDING
+        self._state: IOrderState = initial_state()
         self._reservation_id: str | None = None
-        self._guard = _ContractTransitionGuard()
 
     @property
     def order_id(self) -> str:
@@ -69,7 +41,13 @@ class Order(IOrder):
 
     @property
     def status(self) -> OrderStatus:
-        return self._status
+        return self._state.status
+
+    @property
+    def state(self) -> IOrderState:
+        """O anki durum nesnesi. Değiştirmek için request_transition kullanılır."""
+
+        return self._state
 
     @property
     def lines(self) -> tuple[OrderLine, ...]:
@@ -88,7 +66,7 @@ class Order(IOrder):
     def bind_reservation(self, reservation_id: str) -> None:
         """Adım 2 rezervasyonu bu siparişe bağlar. İkinci kez bağlanamaz."""
 
-        if self._status not in (OrderStatus.PENDING, OrderStatus.PICKING):
+        if not self._state.accepts_reservation:
             raise ValueError("rezervasyon bu durumda bağlanamaz")
         if not isinstance(reservation_id, str) or not reservation_id.strip():
             raise ValueError("rezervasyon kimliği boş olamaz")
@@ -97,14 +75,10 @@ class Order(IOrder):
         self._reservation_id = reservation_id.strip()
 
     def request_transition(self, target: OrderStatus) -> None:
-        self._guard.check(
-            self._order_id,
-            self._status,
-            target,
-            self._reservation_id is not None,
-        )
-        self._status = target
-        if target is OrderStatus.CANCELLED:
+        """Kararı o anki durum nesnesi verir. Geçersizse durum değişmez."""
+
+        self._state = self._state.handle(self, target)
+        if self._state.status is OrderStatus.CANCELLED:
             self._reservation_id = None
 
 
