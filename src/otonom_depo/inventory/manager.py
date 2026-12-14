@@ -17,6 +17,9 @@ from otonom_depo.contracts import (
 from otonom_depo.domain import Shelf, Warehouse
 
 
+_EPS = 1e-9
+
+
 def _text(value: str, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} boş olamaz")
@@ -164,6 +167,68 @@ class InventoryManager(IInventoryService):
                 continue
 
         raise ShelfCapacityError(clean_sku, amount)
+
+    def receive_stock_batch(self, items: Sequence[tuple[str, int]]) -> None:
+        """Birden fazla kalemi ön kapasite simülasyonuyla atomik olarak raflara yerleştirir."""
+
+        raw_items = tuple(items)
+        if not raw_items:
+            raise ValueError("en az bir geçerli mal kabul kalemi gerekli")
+
+        aggregated: dict[str, int] = {}
+        for entry in raw_items:
+            if not isinstance(entry, tuple) or len(entry) != 2:
+                raise ValueError("her kalem (sku, miktar) ikilisi olmalı")
+            raw_sku, raw_qty = entry
+            clean_sku = _text(raw_sku, "sku")
+            amount = _positive_int(raw_qty, "miktar")
+            self._warehouse.product(clean_sku)
+            aggregated[clean_sku] = aggregated.get(clean_sku, 0) + amount
+
+        received_at = self._clock()
+        if received_at.tzinfo is None:
+            raise ValueError("received_at saat dilimi taşımalı")
+
+        shelves: tuple[Shelf, ...] = tuple(self._warehouse._shelves.values())
+        remaining_weight = {
+            shelf.shelf_id: shelf.max_weight_kg - shelf.used_weight_kg for shelf in shelves
+        }
+        remaining_volume = {
+            shelf.shelf_id: shelf.max_volume_m3 - shelf.used_volume_m3 for shelf in shelves
+        }
+        existing_by_sku = {
+            sku: {row.shelf_id for row in self._warehouse.placements_of(sku)}
+            for sku in aggregated
+        }
+
+        placement_plan: list[tuple[str, int, str]] = []
+        for sku, amount in aggregated.items():
+            product = self._warehouse.product(sku)
+            extra_weight = product.weight_of(amount)
+            extra_volume = product.volume_of(amount)
+            existing_ids = existing_by_sku[sku]
+            ordered_shelves = [s for s in shelves if s.shelf_id in existing_ids] + [
+                s for s in shelves if s.shelf_id not in existing_ids
+            ]
+
+            chosen_shelf_id: str | None = None
+            for shelf in ordered_shelves:
+                weight_ok = extra_weight <= remaining_weight[shelf.shelf_id] + _EPS
+                volume_ok = extra_volume <= remaining_volume[shelf.shelf_id] + _EPS
+                if weight_ok and volume_ok:
+                    chosen_shelf_id = shelf.shelf_id
+                    break
+
+            if chosen_shelf_id is None:
+                raise ShelfCapacityError(sku, amount)
+
+            remaining_weight[chosen_shelf_id] -= extra_weight
+            remaining_volume[chosen_shelf_id] -= extra_volume
+            existing_by_sku[sku].add(chosen_shelf_id)
+            placement_plan.append((sku, amount, chosen_shelf_id))
+
+        for sku, amount, shelf_id in placement_plan:
+            self._warehouse.place(sku, amount, shelf_id, received_at)
 
     def find_stock(self, sku: str) -> tuple[ShelfStock, ...]:
         """SKU'nun miktarı sıfırdan büyük raf yerleşimlerini döndürür."""

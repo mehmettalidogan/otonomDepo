@@ -1,8 +1,9 @@
 """Otonom depo simülasyonu.
 
 Adım 0 ortak sözleşmeyi, Adım 1 ürün, raf, depo ve sipariş gövdelerini,
-Adım 2 stok yönetimi ve otomatik tedarik gözlemcilerini, Adım 3 ise sipariş
-durum sınıflarını ve raf toplama stratejilerini taşır.
+Adım 2 stok yönetimi ve otomatik tedarik gözlemcilerini, Adım 3 sipariş
+durum sınıflarını ve raf toplama stratejilerini, Adım 4 ise kargo stratejilerini,
+sipariş karşılama cephesini (`FulfillmentFacade`) ve simülasyon katmanını taşır.
 """
 
 from otonom_depo.contracts import (
@@ -37,6 +38,12 @@ from otonom_depo.domain import (
     build_demo_order,
     load_demo_warehouse,
 )
+from otonom_depo.fulfillment import (
+    FulfillmentEvent,
+    FulfillmentEventType,
+    FulfillmentFacade,
+    FulfillmentResult,
+)
 from otonom_depo.inventory import (
     AutoRestockObserver,
     InventoryManager,
@@ -48,6 +55,22 @@ from otonom_depo.picking import (
     NearestShelfStrategy,
     PickTask,
     PickingPlanner,
+)
+from otonom_depo.shipping import (
+    BaseCarrier,
+    ColdChainLogisticsProvider,
+    FastestShippingStrategy,
+    FragileExpressProvider,
+    IShippingStrategy,
+    LowestCostShippingStrategy,
+    PreferredCarrierStrategy,
+    StandardCargoProvider,
+)
+from otonom_depo.simulation import (
+    SimulationEnvironment,
+    create_default_environment,
+    run_auto_demo,
+    run_interactive,
 )
 from otonom_depo.states import (
     CancelledState,
@@ -61,20 +84,33 @@ from otonom_depo.states import (
 __all__ = [
     "Address",
     "AutoRestockObserver",
+    "BaseCarrier",
+    "ColdChainLogisticsProvider",
+    "FastestShippingStrategy",
+    "FragileExpressProvider",
+    "FulfillmentEvent",
+    "FulfillmentEventType",
+    "FulfillmentFacade",
+    "FulfillmentResult",
     "HandlingProfile",
     "IInventoryService",
     "IOrder",
     "IShippingProvider",
+    "IShippingStrategy",
     "IStockObserver",
     "InvalidOrderTransitionError",
     "InventoryManager",
+    "LowestCostShippingStrategy",
     "OrderLine",
     "OrderStatus",
     "OutOfStockException",
+    "PreferredCarrierStrategy",
     "ShelfCapacityError",
     "ShelfStock",
     "Shipment",
     "ShippingRejectedError",
+    "SimulationEnvironment",
+    "StandardCargoProvider",
     "StockAlert",
     "SupplyOrder",
     "UnknownReservationError",
@@ -89,7 +125,10 @@ __all__ = [
     "StandardProduct",
     "Warehouse",
     "build_demo_order",
+    "create_default_environment",
     "load_demo_warehouse",
+    "run_auto_demo",
+    "run_interactive",
     "CancelledState",
     "FifoStrategy",
     "IOrderState",
