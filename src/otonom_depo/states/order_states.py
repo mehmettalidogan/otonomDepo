@@ -55,6 +55,19 @@ class IOrderState(ABC):
             InvalidOrderTransitionError: Bu durumdan hedefe gidilemiyorsa.
         """
 
+    def can_transition(self, order: TransitionContext, target: OrderStatus) -> bool:
+        """Hedef duruma geçişin yan etkisiz olarak izinli olup olmadığını döndürür."""
+
+        return self._resolve(order, target) is not None
+
+    def _resolve(self, order: TransitionContext, target: OrderStatus) -> "IOrderState | None":
+        """Geçiş kuralını yan etkisiz hesaplar; geçersizse None döndürür."""
+
+        try:
+            return self.handle(order, target)
+        except InvalidOrderTransitionError:
+            return None
+
     def _reject(self, order: TransitionContext, target: OrderStatus) -> InvalidOrderTransitionError:
         return InvalidOrderTransitionError(order.order_id, self.status, target)
 
@@ -75,12 +88,18 @@ class PendingState(IOrderState):
     def accepts_reservation(self) -> bool:
         return True
 
-    def handle(self, order: TransitionContext, target: OrderStatus) -> IOrderState:
+    def _resolve(self, order: TransitionContext, target: OrderStatus) -> IOrderState | None:
         if target is OrderStatus.PICKING:
             return PickingState()
         if target is OrderStatus.CANCELLED:
             return CancelledState()
-        raise self._reject(order, target)
+        return None
+
+    def handle(self, order: TransitionContext, target: OrderStatus) -> IOrderState:
+        next_state = self._resolve(order, target)
+        if next_state is None:
+            raise self._reject(order, target)
+        return next_state
 
 
 class PickingState(IOrderState):
@@ -96,14 +115,20 @@ class PickingState(IOrderState):
     def accepts_reservation(self) -> bool:
         return True
 
-    def handle(self, order: TransitionContext, target: OrderStatus) -> IOrderState:
+    def _resolve(self, order: TransitionContext, target: OrderStatus) -> IOrderState | None:
         if target is OrderStatus.PACKED:
             if order.reservation_id is None:
-                raise self._reject(order, target)
+                return None
             return PackedState()
         if target is OrderStatus.CANCELLED:
             return CancelledState()
-        raise self._reject(order, target)
+        return None
+
+    def handle(self, order: TransitionContext, target: OrderStatus) -> IOrderState:
+        next_state = self._resolve(order, target)
+        if next_state is None:
+            raise self._reject(order, target)
+        return next_state
 
 
 class PackedState(IOrderState):
@@ -115,18 +140,27 @@ class PackedState(IOrderState):
     def status(self) -> OrderStatus:
         return OrderStatus.PACKED
 
-    def handle(self, order: TransitionContext, target: OrderStatus) -> IOrderState:
+    def _resolve(self, order: TransitionContext, target: OrderStatus) -> IOrderState | None:
         if target is OrderStatus.SHIPPED:
             return ShippedState()
         if target is OrderStatus.CANCELLED:
             return CancelledState()
-        raise self._reject(order, target)
+        return None
+
+    def handle(self, order: TransitionContext, target: OrderStatus) -> IOrderState:
+        next_state = self._resolve(order, target)
+        if next_state is None:
+            raise self._reject(order, target)
+        return next_state
 
 
 class _TerminalState(IOrderState):
     """Çıkışı olmayan durum. Her isteği reddeder."""
 
     __slots__ = ()
+
+    def _resolve(self, order: TransitionContext, target: OrderStatus) -> IOrderState | None:
+        return None
 
     def handle(self, order: TransitionContext, target: OrderStatus) -> IOrderState:
         raise self._reject(order, target)

@@ -100,6 +100,9 @@ class _FakeInventory(IInventoryService):
     def receive_stock(self, sku: str, quantity: int) -> None:
         return None
 
+    def receive_stock_batch(self, items: Sequence[tuple[str, int]]) -> None:
+        return None
+
     def find_stock(self, sku: str) -> Sequence[ShelfStock]:
         return ()
 

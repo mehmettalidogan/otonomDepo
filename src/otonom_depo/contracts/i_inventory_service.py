@@ -49,6 +49,14 @@ class IInventoryService(ABC):
         """
 
     @abstractmethod
+    def receive_stock_batch(self, items: Sequence[tuple[str, int]]) -> None:
+        """Birden fazla SKU kalemini atomik olarak raflara yerleştirir.
+
+        Tüm kalemler için uygun raf kapasitesi doğrulanmadan hiçbir rafta
+        değişiklik yapılmaz; sığmayan kalem olursa ShelfCapacityError fırlatılır.
+        """
+
+    @abstractmethod
     def find_stock(self, sku: str) -> Sequence[ShelfStock]:
         """SKU'nun miktarı sıfırdan büyük raf yerleşimleri.
 

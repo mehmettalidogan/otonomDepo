@@ -19,7 +19,14 @@ from otonom_depo.states import IOrderState, initial_state
 class Order(IOrder):
     """Kalemleri kurulurken dondurulmuş sipariş. Ekrana yazmaz."""
 
-    __slots__ = ("_order_id", "_destination", "_lines", "_state", "_reservation_id")
+    __slots__ = (
+        "_order_id",
+        "_destination",
+        "_lines",
+        "_state",
+        "_reservation_id",
+        "_reservation_committed",
+    )
 
     def __init__(self, order_id: str, destination: Address, lines: Sequence[OrderLine]) -> None:
         if not isinstance(order_id, str) or not order_id.strip():
@@ -34,6 +41,7 @@ class Order(IOrder):
         self._lines = stored
         self._state: IOrderState = initial_state()
         self._reservation_id: str | None = None
+        self._reservation_committed: bool = False
 
     @property
     def order_id(self) -> str:
@@ -63,6 +71,12 @@ class Order(IOrder):
 
         return self._reservation_id
 
+    @property
+    def reservation_committed(self) -> bool:
+        """Bağlı rezervasyonun fiziksel stoktan kesin düşülüp düşülmediği."""
+
+        return self._reservation_committed
+
     def bind_reservation(self, reservation_id: str) -> None:
         """Adım 2 rezervasyonu bu siparişe bağlar. İkinci kez bağlanamaz."""
 
@@ -73,6 +87,29 @@ class Order(IOrder):
         if self._reservation_id is not None:
             raise ValueError("rezervasyon zaten bağlı")
         self._reservation_id = reservation_id.strip()
+        self._reservation_committed = False
+
+    def mark_reservation_committed(self) -> None:
+        """Bağlı rezervasyonun kesin stok düşümüne çevrildiğini işaretler."""
+
+        if self._reservation_id is None:
+            raise ValueError("bağlı rezervasyon olmadan kesin düşüm işaretlenemez")
+        self._reservation_committed = True
+
+    def clear_reservation(self) -> None:
+        """Henüz kesinleştirilmemiş rezervasyon bağını geri alır."""
+
+        if self._reservation_committed:
+            raise ValueError("kesinleşmiş rezervasyon temizlenemez")
+        if not self._state.accepts_reservation:
+            raise ValueError("rezervasyon bu durumda temizlenemez")
+        self._reservation_id = None
+        self._reservation_committed = False
+
+    def can_transition(self, target: OrderStatus) -> bool:
+        """Güncel durumdan hedef duruma geçişin izinli olup olmadığını döndürür."""
+
+        return self._state.can_transition(self, target)
 
     def request_transition(self, target: OrderStatus) -> None:
         """Kararı o anki durum nesnesi verir. Geçersizse durum değişmez."""
@@ -80,6 +117,7 @@ class Order(IOrder):
         self._state = self._state.handle(self, target)
         if self._state.status is OrderStatus.CANCELLED:
             self._reservation_id = None
+            self._reservation_committed = False
 
 
 class OrderBuilder:
