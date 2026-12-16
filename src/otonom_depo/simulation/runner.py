@@ -51,19 +51,34 @@ class SimulationEnvironment:
     orders: dict[str, Order]
 
 
+def create_empty_environment(
+    *,
+    clock: Callable[[], datetime] | None = None,
+    warehouse_id: str,
+) -> SimulationEnvironment:
+    """Ürünsüz ve rafsız bir depo oturumu kurar."""
+
+    now_fn = clock or (lambda: datetime.now(timezone.utc))
+    return _assemble(Warehouse(warehouse_id), now_fn)
+
+
 def create_default_environment(
     *,
     clock: Callable[[], datetime] | None = None,
+    warehouse_id: str = "WH-ANKARA",
 ) -> SimulationEnvironment:
-    """Örnek Ankara deposuyla hazır bir simülasyon ortamı kurar."""
+    """Örnek depo düzeniyle hazır bir simülasyon ortamı kurar."""
 
     now_fn = clock or (lambda: datetime.now(timezone.utc))
-    warehouse = load_demo_warehouse()
-    inventory = InventoryManager(warehouse, clock=now_fn)
-    inventory.set_reorder_threshold("SKU-SU", 15)
-    inventory.set_reorder_threshold("SKU-VAZO", 5)
-    inventory.set_reorder_threshold("SKU-ASI", 10)
+    environment = _assemble(load_demo_warehouse(warehouse_id), now_fn)
+    environment.inventory.set_reorder_threshold("SKU-SU", 15)
+    environment.inventory.set_reorder_threshold("SKU-VAZO", 5)
+    environment.inventory.set_reorder_threshold("SKU-ASI", 10)
+    return environment
 
+
+def _assemble(warehouse: Warehouse, clock: Callable[[], datetime]) -> SimulationEnvironment:
+    inventory = InventoryManager(warehouse, clock=clock)
     restock_observer = AutoRestockObserver(default_order_quantity=10, inventory=inventory)
     planner = PickingPlanner(inventory, FifoStrategy())
     providers: tuple[IShippingProvider, ...] = (
@@ -77,7 +92,7 @@ def create_default_environment(
         LowestCostShippingStrategy(),
         providers,
         restock_observer=restock_observer,
-        clock=now_fn,
+        clock=clock,
     )
     return SimulationEnvironment(
         warehouse=warehouse,
@@ -119,11 +134,16 @@ def run_auto_demo(
     *,
     output: TextIO | None = None,
     clock: Callable[[], datetime] | None = None,
+    environment: SimulationEnvironment | None = None,
 ) -> tuple[FulfillmentEvent, ...]:
-    """Örnek depo üzerinde tüm ana senaryoları adım adım simüle eder."""
+    """Örnek depo üzerinde tüm ana senaryoları adım adım simüle eder.
+
+    `environment` verilirse senaryolar o oturumda çalışır. Verilmezse yeni bir
+    örnek depo kurulur. İş kuralları yine `FulfillmentFacade` üzerindedir.
+    """
 
     out = output or sys.stdout
-    env = create_default_environment(clock=clock)
+    env = environment if environment is not None else create_default_environment(clock=clock)
 
     _write_line(out, "=== otonomDepo Simülasyon Döngüsü (Otomatik Demo) ===")
     _print_stock_summary(out, env)

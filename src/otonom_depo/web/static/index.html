@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="panel">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Sipariş karşılama</p>
+        <h1 id="depot-title">otonom depo</h1>
+      </div>
+    </a>
+    <nav class="nav" aria-label="Sayfalar">
+      <a href="/" aria-current="page">Panel</a>
+      <a href="/stok">Stok</a>
+      <a href="/kabul">Kabul</a>
+      <a href="/siparis">Sipariş</a>
+      <a href="/siparisler">Siparişler</a>
+      <a href="/cikis">Çıkış</a>
+      <a href="/gunluk">Günlük</a>
+    </nav>
+    <div class="top-meta">
+      <span class="chip" id="warehouse-id">WH</span>
+      <span class="chip" id="strategy-chip">Strateji</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ghost" id="demo-btn">Demo</button>
+      <button type="button" class="ghost danger" id="reset-btn">Sıfırla</button>
+    </div>
+  </header>
+  <p class="banner" id="banner" hidden></p>
+  <main class="page">
+    <section class="stats" aria-label="Özet">
+      <a class="stat" href="/stok"><span>Fiziksel adet</span><strong id="stat-physical">0</strong></a>
+      <a class="stat" href="/stok"><span>Satılabilir</span><strong id="stat-available">0</strong></a>
+      <a class="stat" href="/siparisler"><span>Açık sipariş</span><strong id="stat-open">0</strong></a>
+      <a class="stat" href="/gunluk"><span>Tedarik emri</span><strong id="stat-supply">0</strong></a>
+    </section>
+    <section class="panel" id="team-panel" hidden>
+      <div class="panel-head">
+        <h2>Ekip</h2>
+        <p class="hint">Aynı depoda amir, toplayıcı ve paketleyici ayrı yetkiyle çalışır. Kullanıcının kendi hesabı olmalıdır.</p>
+      </div>
+      <form id="member-form" class="fields">
+        <label>Kullanıcı adı
+          <input name="username" required maxlength="32" placeholder="ayse">
+        </label>
+        <label>Rol
+          <select name="role">
+            <option value="supervisor">Amir</option>
+            <option value="picker">Toplayıcı</option>
+            <option value="packer">Paketleyici</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="primary">Ekle</button>
+        </div>
+      </form>
+      <ul id="members"></ul>
+    </section>
+    <div class="page split">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Son siparişler</h2>
+          <a class="hint" href="/siparisler">Tüm liste</a>
+        </div>
+        <div id="orders"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Son olaylar</h2>
+          <a class="hint" href="/gunluk">Günlük</a>
+        </div>
+        <ol class="log" id="log"></ol>
+      </section>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

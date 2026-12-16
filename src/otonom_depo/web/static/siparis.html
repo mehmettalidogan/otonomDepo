@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sipariş · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="siparis">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Sipariş karşılama</p>
+        <h1 id="depot-title">otonom depo</h1>
+      </div>
+    </a>
+    <nav class="nav" aria-label="Sayfalar">
+      <a href="/">Panel</a>
+      <a href="/stok">Stok</a>
+      <a href="/kabul">Kabul</a>
+      <a href="/siparis" aria-current="page">Sipariş</a>
+      <a href="/siparisler">Siparişler</a>
+      <a href="/cikis">Çıkış</a>
+      <a href="/gunluk">Günlük</a>
+    </nav>
+    <div class="top-meta">
+      <span class="chip" id="warehouse-id">WH</span>
+      <span class="chip" id="strategy-chip">Strateji</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ghost" id="demo-btn">Demo</button>
+      <button type="button" class="ghost danger" id="reset-btn">Sıfırla</button>
+    </div>
+  </header>
+  <p class="banner" id="banner" hidden></p>
+  <main class="page narrow">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Yeni sipariş</h2>
+        <p class="hint">Karşılama rezervasyon, toplama, paket ve sevkiyatı tek çağrıda yürütür.</p>
+      </div>
+      <form id="order-form">
+        <div class="fields">
+          <label>Şehir
+            <input name="city" required placeholder="Ankara" autocomplete="address-level2">
+          </label>
+          <label>İlçe
+            <input name="district" placeholder="Çankaya" autocomplete="address-level3">
+          </label>
+          <label class="span-2">Adres
+            <input name="line" placeholder="Atatürk Bulvarı No:10" autocomplete="street-address">
+          </label>
+        </div>
+        <div id="lines"></div>
+        <div class="form-actions">
+          <button type="button" class="ghost" id="add-line">Kalem ekle</button>
+          <button type="submit" class="primary" id="submit-order">Karşıla ve sevk et</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <fieldset class="strategies">
+        <legend>Stratejiler</legend>
+        <label>Toplama
+          <select id="picking">
+            <option value="fifo">FIFO</option>
+            <option value="nearest">En yakın raf</option>
+          </select>
+        </label>
+        <label>Kargo
+          <select id="shipping">
+            <option value="lowest">En düşük maliyet</option>
+            <option value="fastest">En hızlı teslimat</option>
+            <option value="preferred">Öncelikli taşıyıcı</option>
+          </select>
+        </label>
+        <ul class="carriers" id="carriers"></ul>
+      </fieldset>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

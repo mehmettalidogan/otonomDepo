@@ -1,5 +1,6 @@
 """Kritik stok gözlemcileri ve otomatik tedarik emri modeli."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from otonom_depo.contracts import IInventoryService, IStockObserver, StockAlert
@@ -78,6 +79,22 @@ class AutoRestockObserver(IStockObserver):
 
         return tuple(self._orders)
 
+    def load_history(self, alerts: Sequence[StockAlert], orders: Sequence[SupplyOrder]) -> None:
+        """Kayıttaki uyarı ve tedarik emirlerini mal kabulü yapmadan geri yükler."""
+
+        if self._alerts or self._orders:
+            raise ValueError("tedarik geçmişi dolu")
+        if any(not isinstance(alert, StockAlert) for alert in alerts):
+            raise ValueError("uyarı StockAlert olmalı")
+        if any(not isinstance(order, SupplyOrder) for order in orders):
+            raise ValueError("tedarik emri SupplyOrder olmalı")
+        self._alerts.extend(alerts)
+        self._orders.extend(orders)
+        for order in orders:
+            prefix = "SUP-"
+            if order.supply_order_id.startswith(prefix) and order.supply_order_id.removeprefix(prefix).isdigit():
+                self._sequence = max(self._sequence, int(order.supply_order_id.removeprefix(prefix)))
+
     def on_stock_critical(self, alert: StockAlert) -> None:
         """Kritik stok uyarısından tedarik emri açar."""
 
@@ -93,9 +110,9 @@ class AutoRestockObserver(IStockObserver):
             threshold=alert.threshold,
         )
         self._alerts.append(alert)
-        self._orders.append(supply_order)
         if self._inventory is not None:
             self._inventory.receive_stock(supply_order.sku, supply_order.ordered_quantity)
+        self._orders.append(supply_order)
 
     def _calculate_order_quantity(self, alert: StockAlert) -> int:
         if self._default_order_quantity is not None:

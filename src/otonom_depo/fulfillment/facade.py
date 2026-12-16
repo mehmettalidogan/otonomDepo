@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
+import inspect
 from typing import Protocol, runtime_checkable
 
 from otonom_depo.contracts import (
@@ -112,6 +113,15 @@ class FulfillmentFacade(IStockObserver):
 
         return tuple(self._events)
 
+    def load_history(self, events: Sequence[FulfillmentEvent]) -> None:
+        """Kapatılıp açılan oturumun günlük kayıtlarını geri yükler."""
+
+        if self._events:
+            raise ValueError("olay günlüğü dolu")
+        if any(not isinstance(event, FulfillmentEvent) for event in events):
+            raise ValueError("olay FulfillmentEvent olmalı")
+        self._events.extend(events)
+
     @property
     def picking_planner(self) -> PickingPlanner:
         return self._picking_planner
@@ -175,7 +185,7 @@ class FulfillmentFacade(IStockObserver):
 
         pick_tasks = self._plan_picking(tracked)
         provider = self._preselect_carrier(tracked)
-        self._commit_and_pack(tracked)
+        self._commit_and_pack(tracked, pick_tasks)
         shipment = self._dispatch_with_provider(tracked, provider)
 
         return FulfillmentResult(
@@ -183,6 +193,47 @@ class FulfillmentFacade(IStockObserver):
             status=tracked.status,
             pick_tasks=pick_tasks,
             shipment=shipment,
+            events=tuple(self._events[start_idx:]),
+        )
+
+    def stage(self, order: IOrder) -> FulfillmentResult:
+        """Siparişi toplama dalgasına alır. Rezerve eder, planı üretir, sevk etmez."""
+
+        tracked = self._validate_order(order)
+        start_idx = len(self._events)
+        if tracked.status in (OrderStatus.PACKED, OrderStatus.SHIPPED, OrderStatus.CANCELLED):
+            error = InvalidOrderTransitionError(tracked.order_id, tracked.status, OrderStatus.PICKING)
+            self._record_failure(tracked.order_id, "stage", error)
+            raise error
+        if tracked.status is OrderStatus.PENDING:
+            self._reserve_and_enter_picking(tracked)
+        pick_tasks = self._plan_picking(tracked)
+        return FulfillmentResult(
+            order_id=tracked.order_id,
+            status=tracked.status,
+            pick_tasks=pick_tasks,
+            shipment=None,
+            events=tuple(self._events[start_idx:]),
+        )
+
+    def pack(self, order: IOrder, picks: Sequence[PickTask]) -> FulfillmentResult:
+        """Doğrulanmış toplama listesinden düşer ve siparişi paketler."""
+
+        tracked = self._validate_order(order)
+        start_idx = len(self._events)
+        if tracked.status is not OrderStatus.PICKING:
+            error = InvalidOrderTransitionError(tracked.order_id, tracked.status, OrderStatus.PACKED)
+            self._record_failure(tracked.order_id, "pack", error)
+            raise error
+        confirmed = tuple(picks)
+        if any(not isinstance(task, PickTask) for task in confirmed):
+            raise ValueError("doğrulanan görevler PickTask olmalı")
+        self._commit_and_pack(tracked, confirmed)
+        return FulfillmentResult(
+            order_id=tracked.order_id,
+            status=tracked.status,
+            pick_tasks=confirmed,
+            shipment=None,
             events=tuple(self._events[start_idx:]),
         )
 
@@ -358,7 +409,7 @@ class FulfillmentFacade(IStockObserver):
             self._record_failure(order.order_id, "select_carrier", error)
             raise
 
-    def _commit_and_pack(self, order: _TrackableOrder) -> None:
+    def _commit_and_pack(self, order: _TrackableOrder, picks: Sequence[PickTask]) -> None:
         reservation_id = order.reservation_id
         if reservation_id is None:
             error = ValueError(f"{order.order_id}: kesin düşüm için rezervasyon yok")
@@ -368,7 +419,7 @@ class FulfillmentFacade(IStockObserver):
         before_orders = len(self._restock_observer.orders) if self._restock_observer is not None else 0
         self._active_order_id = order.order_id
         try:
-            self._inventory.commit_reservation(reservation_id)
+            self._commit_reservation(reservation_id, picks)
         except Exception as error:
             self._emit_new_restock_orders(order.order_id, before_orders)
             self._record_failure(order.order_id, "commit_reservation", error)
@@ -392,6 +443,13 @@ class FulfillmentFacade(IStockObserver):
             f"{order.order_id}: picking -> packed",
             {"from_status": OrderStatus.PICKING.value, "to_status": OrderStatus.PACKED.value},
         )
+
+    def _commit_reservation(self, reservation_id: str, picks: Sequence[PickTask]) -> None:
+        commit = self._inventory.commit_reservation
+        if "picks" in inspect.signature(commit).parameters:
+            commit(reservation_id, picks=picks)
+            return
+        commit(reservation_id)
 
     def _dispatch_with_provider(
         self,

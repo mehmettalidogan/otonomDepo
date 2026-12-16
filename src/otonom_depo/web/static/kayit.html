@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kayıt · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main class="auth-wrap">
+    <section class="panel auth-card">
+      <a class="brand" href="/kayit">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow">Hesap</p>
+          <h1>Kayıt</h1>
+        </div>
+      </a>
+      <p class="hint">Kullanıcı adı harf, rakam ve alt çizgi içerir. Parola en az 8 karakterdir.</p>
+      <p class="banner bad" id="banner" hidden></p>
+      <form id="register-form" class="fields">
+        <label class="span-2">Görünen ad
+          <input name="display_name" required maxlength="40" autocomplete="name" placeholder="Ayşe Yılmaz">
+        </label>
+        <label class="span-2">Kullanıcı adı
+          <input name="username" required minlength="3" maxlength="32" autocomplete="username" placeholder="ayse">
+        </label>
+        <label class="span-2">Parola
+          <input name="password" type="password" required minlength="8" autocomplete="new-password">
+        </label>
+        <label class="span-2">Parola tekrar
+          <input name="password_again" type="password" required minlength="8" autocomplete="new-password">
+        </label>
+        <button type="submit" class="primary" id="submit">Hesap aç</button>
+      </form>
+      <p class="hint"><a href="/giris">Zaten hesabım var</a></p>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector("#register-form");
+    const banner = document.querySelector("#banner");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      if (data.get("password") !== data.get("password_again")) {
+        banner.hidden = false;
+        banner.textContent = "parolalar aynı değil";
+        return;
+      }
+      const button = document.querySelector("#submit");
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            display_name: data.get("display_name"),
+            username: data.get("username"),
+            password: data.get("password"),
+          }),
+        });
+        const body = await response.json();
+        if (!response.ok || !body.ok) {
+          banner.hidden = false;
+          banner.textContent = body.error || "kayıt açılamadı";
+          return;
+        }
+        window.location.href = "/";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

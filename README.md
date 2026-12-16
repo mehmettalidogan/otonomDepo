@@ -4,6 +4,17 @@ Bir e-ticaret veya lojistik deposundaki siparişin alınmasından, ürünlerin r
 
 Dil: Python 3.11+. Çalışma sırası bayrak yarışıdır. Depoda **Adım 0** sözleşmesi ve **Adım 1** çekirdek nesneleri var. Ayrıntı: [Adım1.md](Adım1.md).
 
+## Arayüz
+
+Tarayıcı ekranı simülasyon katmanındadır. Sipariş, stok ve kargo kararları `FulfillmentFacade` üzerinden yürür; sayfa bu nesnelerin durumunu gösterir.
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m otonom_depo.web
+```
+
+Adres: [http://127.0.0.1:8765](http://127.0.0.1:8765). İlk ekran [kayıt](http://127.0.0.1:8765/kayit) ve [giriş](http://127.0.0.1:8765/giris). Hesaplar `data/accounts.json` içine yazılır; parola düz metin değildir. Hesaplar ve depolar `data/otonom.db` içindedir. Her kayıt kendi boş deposunun sahibi olur. Sahip, aynı depoya amir, toplayıcı veya paketleyici ekler. Mal girişleri rafta ayrı parti olarak kalır. Ürün, raf ve mal Stok sayfasından kurulur. Demo düğmesi örnek senaryoyu o depoya yükler. Sayfalar: panel, `/stok`, `/siparis`, `/siparisler`, `/cikis`, `/gunluk`. Çıkış dalgası Adım 5'tedir: [Adım5.md](Adım5.md). Port için `python -m otonom_depo.web --port 8765`.
+
 ## Sahiplik
 
 | Adım | Kim | Ne teslim eder |

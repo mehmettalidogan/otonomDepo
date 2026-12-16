@@ -66,6 +66,9 @@ class ShelfStock:
     received_at: datetime
     aisle: str
     bay: int
+    lot_code: str = ""
+    expires_on: str | None = None
+    status: str = "available"
 
     def __post_init__(self) -> None:
         if not self.sku.strip() or not self.shelf_id.strip() or not self.aisle.strip():

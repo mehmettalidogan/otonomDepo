@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Günlük · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="gunluk">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Sipariş karşılama</p>
+        <h1 id="depot-title">otonom depo</h1>
+      </div>
+    </a>
+    <nav class="nav" aria-label="Sayfalar">
+      <a href="/">Panel</a>
+      <a href="/stok">Stok</a>
+      <a href="/kabul">Kabul</a>
+      <a href="/siparis">Sipariş</a>
+      <a href="/siparisler">Siparişler</a>
+      <a href="/cikis">Çıkış</a>
+      <a href="/gunluk" aria-current="page">Günlük</a>
+    </nav>
+    <div class="top-meta">
+      <span class="chip" id="warehouse-id">WH</span>
+      <span class="chip" id="strategy-chip">Strateji</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ghost" id="demo-btn">Demo</button>
+      <button type="button" class="ghost danger" id="reset-btn">Sıfırla</button>
+    </div>
+  </header>
+  <p class="banner" id="banner" hidden></p>
+  <main class="page split">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Olay günlüğü</h2>
+        <p class="hint" id="event-count">Kayıt yok.</p>
+      </div>
+      <ol class="log full" id="log"></ol>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Tedarik</h2>
+        <p class="hint" id="supply-hint">Tedarik emri yok.</p>
+      </div>
+      <div class="supply" id="supplies"></div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

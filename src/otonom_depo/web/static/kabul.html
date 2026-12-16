@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kabul · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="kabul">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Mal kabul</p>
+        <h1 id="depot-title">otonom depo</h1>
+      </div>
+    </a>
+    <nav class="nav" aria-label="Sayfalar">
+      <a href="/">Panel</a>
+      <a href="/stok">Stok</a>
+      <a href="/kabul" aria-current="page">Kabul</a>
+      <a href="/siparis">Sipariş</a>
+      <a href="/siparisler">Siparişler</a>
+      <a href="/cikis">Çıkış</a>
+      <a href="/gunluk">Günlük</a>
+    </nav>
+    <div class="top-meta">
+      <span class="chip" id="warehouse-id">WH</span>
+      <span class="chip" id="strategy-chip">Strateji</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ghost" id="demo-btn">Demo</button>
+      <button type="button" class="ghost danger" id="reset-btn">Sıfırla</button>
+    </div>
+  </header>
+  <p class="banner" id="banner" hidden></p>
+  <main class="page">
+    <section class="panel" id="ops-panel">
+      <div class="panel-head">
+        <h2>İrsaliye</h2>
+        <p class="hint">Gelen mal önce kabul alanına, karantinaya alınır. Satışa ancak kalite kararıyla çıkar.</p>
+      </div>
+      <form id="receipt-form" class="fields">
+        <label>Tedarikçi
+          <input name="supplier" required maxlength="60" placeholder="Kalem A.Ş.">
+        </label>
+        <label>İrsaliye
+          <input name="reference" required maxlength="40" placeholder="IRS-1042">
+        </label>
+        <label>SKU
+          <select name="sku" id="receipt-sku" required></select>
+        </label>
+        <label>Adet
+          <input name="quantity" required inputmode="numeric" placeholder="20">
+        </label>
+        <label>Parti
+          <input name="lot_code" required maxlength="32" placeholder="LOT-2026-12">
+        </label>
+        <label>Son kullanma
+          <input name="expires_on" type="date">
+        </label>
+        <div class="form-actions span-2">
+          <button type="submit" class="primary">Karantinaya al</button>
+        </div>
+      </form>
+      <form id="count-form" class="fields">
+        <label>Raf
+          <select name="shelf_id" id="count-shelf" required></select>
+        </label>
+        <label>SKU
+          <select name="sku" id="count-sku" required></select>
+        </label>
+        <label>Sayılan
+          <input name="counted" required inputmode="numeric" placeholder="0">
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="primary">Sayımı kaydet</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Bekleyen partiler</h2>
+        <p class="hint" id="receipt-hint">Açık irsaliye yok.</p>
+      </div>
+      <div id="receipts" class="stack"></div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

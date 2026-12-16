@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stok · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="stok">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Sipariş karşılama</p>
+        <h1 id="depot-title">otonom depo</h1>
+      </div>
+    </a>
+    <nav class="nav" aria-label="Sayfalar">
+      <a href="/">Panel</a>
+      <a href="/stok" aria-current="page">Stok</a>
+      <a href="/kabul">Kabul</a>
+      <a href="/siparis">Sipariş</a>
+      <a href="/siparisler">Siparişler</a>
+      <a href="/cikis">Çıkış</a>
+      <a href="/gunluk">Günlük</a>
+    </nav>
+    <div class="top-meta">
+      <span class="chip" id="warehouse-id">WH</span>
+      <span class="chip" id="strategy-chip">Strateji</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ghost" id="demo-btn">Demo</button>
+      <button type="button" class="ghost danger" id="reset-btn">Sıfırla</button>
+    </div>
+  </header>
+  <p class="banner" id="banner" hidden></p>
+  <main class="page">
+    <section class="panel" id="setup-panel">
+      <div class="panel-head">
+        <h2>Depoyu kur</h2>
+        <p class="hint">Bu hesap kendi ürününü, rafını ve malını tutar. Örnek senaryo Demo düğmesindedir.</p>
+      </div>
+      <form id="product-form" class="fields">
+        <label>SKU
+          <input name="sku" required maxlength="32" placeholder="KALEM-01">
+        </label>
+        <label>Ad
+          <input name="name" required maxlength="60" placeholder="Mavi kalem">
+        </label>
+        <label>Ağırlık (kg)
+          <input name="weight" required inputmode="decimal" placeholder="0.02">
+        </label>
+        <label>Hacim (m³)
+          <input name="volume" required inputmode="decimal" placeholder="0.0001">
+        </label>
+        <label>Taşıma
+          <select name="handling">
+            <option value="standard">Standart</option>
+            <option value="fragile">Kırılgan</option>
+            <option value="cold_chain">Soğuk zincir</option>
+          </select>
+        </label>
+        <label>Kritik eşik
+          <input name="threshold" inputmode="numeric" placeholder="Boş bırakılabilir">
+        </label>
+        <div class="form-actions span-2">
+          <button type="submit" class="primary">Ürün ekle</button>
+        </div>
+      </form>
+      <form id="shelf-form" class="fields">
+        <label>Raf
+          <input name="shelf_id" required maxlength="16" placeholder="A-01">
+        </label>
+        <label>Koridor
+          <input name="aisle" required maxlength="8" placeholder="A">
+        </label>
+        <label>Göz
+          <input name="bay" required inputmode="numeric" placeholder="1">
+        </label>
+        <label>Azami kg
+          <input name="max_weight_kg" required inputmode="decimal" placeholder="50">
+        </label>
+        <label>Azami m³
+          <input name="max_volume_m3" required inputmode="decimal" placeholder="0.2">
+        </label>
+        <div class="form-actions span-2">
+          <button type="submit" class="primary">Raf aç</button>
+        </div>
+      </form>
+      <form id="stock-form" class="fields">
+        <label>Ürün
+          <select name="sku" id="stock-sku" required></select>
+        </label>
+        <label>Raf
+          <select name="shelf_id" id="stock-shelf" required></select>
+        </label>
+        <label>Adet
+          <input name="quantity" type="number" min="1" step="1" value="1" required>
+        </label>
+        <div class="form-actions span-2">
+          <button type="submit" class="primary">Rafa koy</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Ürünler</h2>
+        <p class="hint">Fiziksel, satılabilir ve rezerve miktar aynı SKU üzerinde durur.</p>
+      </div>
+      <div id="products"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Raf planı</h2>
+        <p class="hint">Koridor ve göz. Boşalan raf yerinde kalır.</p>
+      </div>
+      <div id="floor"></div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

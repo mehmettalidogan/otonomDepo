@@ -11,7 +11,7 @@ from otonom_depo.domain.warehouse import Warehouse
 _OPENING = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
 
 
-def load_demo_warehouse() -> Warehouse:
+def load_demo_warehouse(warehouse_id: str = "WH-ANKARA") -> Warehouse:
     """Ankara deposu: iki koridor, üç raf, üç ürün.
 
     SKU-SU iki rafta durur; A-01'deki parti daha eskidir.
@@ -24,7 +24,7 @@ def load_demo_warehouse() -> Warehouse:
         factory.create(ProductSpec("SKU-VAZO", "Cam vazo", 1.2, 0.008, HandlingProfile.FRAGILE)),
         factory.create(ProductSpec("SKU-ASI", "Soğuk zincir aşı", 0.05, 0.0002, HandlingProfile.COLD_CHAIN)),
     )
-    warehouse = Warehouse("WH-ANKARA")
+    warehouse = Warehouse(warehouse_id)
     for product in products:
         warehouse.register_product(product)
     warehouse.add_shelf(Shelf("A-01", "A", 1, max_weight_kg=50, max_volume_m3=0.2))

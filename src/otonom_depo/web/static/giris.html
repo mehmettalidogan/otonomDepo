@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giriş · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main class="auth-wrap">
+    <section class="panel auth-card">
+      <a class="brand" href="/giris">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow">Hesap</p>
+          <h1>Giriş</h1>
+        </div>
+      </a>
+      <p class="hint">Depo ekranları bir hesaba bağlıdır. Hesabın yoksa kayıt aç.</p>
+      <p class="banner bad" id="banner" hidden></p>
+      <form id="login-form" class="fields">
+        <label class="span-2">Kullanıcı adı
+          <input name="username" required autocomplete="username" minlength="3" maxlength="32">
+        </label>
+        <label class="span-2">Parola
+          <input name="password" type="password" required autocomplete="current-password" minlength="8">
+        </label>
+        <button type="submit" class="primary" id="submit">Giriş yap</button>
+      </form>
+      <p class="hint"><a href="/kayit">Yeni hesap oluştur</a></p>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector("#login-form");
+    const banner = document.querySelector("#banner");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const button = document.querySelector("#submit");
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: data.get("username"),
+            password: data.get("password"),
+          }),
+        });
+        const body = await response.json();
+        if (!response.ok || !body.ok) {
+          banner.hidden = false;
+          banner.textContent = body.error || "giriş yapılamadı";
+          return;
+        }
+        window.location.href = "/";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

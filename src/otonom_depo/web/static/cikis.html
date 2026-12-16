@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Çıkış · otonomDepo</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="cikis">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Çıkış deposu</p>
+        <h1 id="depot-title">otonom depo</h1>
+      </div>
+    </a>
+    <nav class="nav" aria-label="Sayfalar">
+      <a href="/">Panel</a>
+      <a href="/stok">Stok</a>
+      <a href="/kabul">Kabul</a>
+      <a href="/siparis">Sipariş</a>
+      <a href="/siparisler">Siparişler</a>
+      <a href="/cikis" aria-current="page">Çıkış</a>
+      <a href="/gunluk">Günlük</a>
+    </nav>
+    <div class="top-meta">
+      <span class="chip" id="warehouse-id">WH</span>
+      <span class="chip" id="strategy-chip">Strateji</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ghost" id="demo-btn">Demo</button>
+      <button type="button" class="ghost danger" id="reset-btn">Sıfırla</button>
+    </div>
+  </header>
+  <p class="banner" id="banner" hidden></p>
+  <main class="page split">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Toplama dalgası</h2>
+        <p class="hint" id="wave-hint">Görev yok.</p>
+      </div>
+      <p class="hint" id="next-task">Siparişi toplamaya alınca sıradaki raf burada görünür.</p>
+      <form id="confirm-form" class="fields">
+        <label class="span-2">Raf kodu
+          <input name="shelf_id" required placeholder="A-01" autocomplete="off">
+        </label>
+        <button type="submit" class="primary">Rafı doğrula</button>
+      </form>
+      <div id="wave"></div>
+      <div id="packed"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Toplamaya al</h2>
+        <p class="hint">Sipariş rezerve edilir ve dalgaya düşer. Sevkiyat paket bitince açılır.</p>
+      </div>
+      <form id="stage-form">
+        <div class="fields">
+          <label>Şehir
+            <input name="city" required placeholder="Ankara" autocomplete="address-level2">
+          </label>
+          <label>İlçe
+            <input name="district" placeholder="Çankaya">
+          </label>
+          <label class="span-2">Adres
+            <input name="line" placeholder="Atatürk Bulvarı No:10">
+          </label>
+        </div>
+        <div id="lines"></div>
+        <div class="form-actions">
+          <button type="button" class="ghost" id="add-line">Kalem ekle</button>
+          <button type="submit" class="primary" id="stage-order">Toplamaya al</button>
+        </div>
+      </form>
+      <fieldset class="strategies">
+        <legend>Toplama sırası</legend>
+        <label>Strateji
+          <select id="picking">
+            <option value="fifo">FIFO</option>
+            <option value="nearest">En yakın raf</option>
+          </select>
+        </label>
+        <label>Kargo
+          <select id="shipping">
+            <option value="lowest">En düşük maliyet</option>
+            <option value="fastest">En hızlı teslimat</option>
+            <option value="preferred">Öncelikli taşıyıcı</option>
+          </select>
+        </label>
+      </fieldset>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

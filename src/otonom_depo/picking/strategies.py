@@ -105,7 +105,7 @@ class PickingPlanner:
     liste yalnızca PICKING durumundaki sipariş için çıkarılır. Durum nesnesi
     strateji tutmaz, böylece geçiş kuralları saf kalır.
 
-    Plan rafa dokunmaz. Fiziksel düşüm Adım 2'deki commit_reservation ile olur.
+    Plan rafa dokunmaz. Cephe düşümü Adım 5'te bu listedeki raflardan yapar.
     """
 
     __slots__ = ("_inventory", "_strategy")

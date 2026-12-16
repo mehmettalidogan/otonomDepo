@@ -15,6 +15,9 @@ def _positive_int(value: object, label: str) -> int:
     return value
 
 
+_LOT_STATUS = {"available", "quarantine", "damaged"}
+
+
 @dataclass
 class _Lot:
     """Aynı rafta, aynı SKU'nun tek girişi. Dışarı verilmez."""
@@ -24,6 +27,9 @@ class _Lot:
     unit_weight_kg: float
     unit_volume_m3: float
     received_at: datetime
+    lot_code: str = ""
+    expires_on: str | None = None
+    status: str = "available"
 
 
 class Shelf:
@@ -89,42 +95,77 @@ class Shelf:
     def used_volume_m3(self) -> float:
         return sum(lot.unit_volume_m3 * lot.quantity for lot in self._lots)
 
-    def place(self, product: Product, quantity: int, received_at: datetime) -> None:
+    def place(
+        self,
+        product: Product,
+        quantity: int,
+        received_at: datetime,
+        *,
+        lot_code: str = "",
+        expires_on: str | None = None,
+        status: str = "available",
+    ) -> None:
         """Ürünü bu rafa koyar. Sığmazsa raftaki mevcut mal değişmez."""
 
         amount = _positive_int(quantity, "miktar")
         if received_at.tzinfo is None:
             raise ValueError("received_at saat dilimi taşımalı")
+        if status not in _LOT_STATUS:
+            raise ValueError("stok durumu available, quarantine veya damaged olmalı")
         extra_weight = product.weight_of(amount)
         extra_volume = product.volume_of(amount)
         if not self._fits(extra_weight, extra_volume):
             raise ShelfCapacityError(product.sku, amount)
-        self._add_lot(product, amount, received_at)
+        self._add_lot(product, amount, received_at, lot_code=lot_code, expires_on=expires_on, status=status)
 
     def take(self, sku: str, quantity: int) -> None:
-        """Raftan mal düşer. Önce en eski giriş gider.
+        """Raftan satılabilir mal düşer. Önce en eski giriş gider.
 
-        Hangi rafın seçileceği toplama stratejisindedir. Bu metot yalnızca
-        seçilmiş raftaki fiziksel düşümü yapar.
+        Karantina ve hasarlı parti toplanmaz. Hangi rafın seçileceği
+        toplama stratejisindedir.
         """
 
         amount = _positive_int(quantity, "miktar")
-        if self._quantity_of(sku) < amount:
+        if self._quantity_of(sku, status="available") < amount:
             raise ValueError(f"{self._shelf_id} rafında {sku} yetersiz")
         remaining = amount
-        for lot in sorted(self._lots, key=lambda item: item.received_at):
-            if lot.sku != sku or remaining == 0:
+        for lot in sorted(self._lots, key=lambda item: (item.received_at, item.lot_code)):
+            if lot.sku != sku or lot.status != "available" or remaining == 0:
                 continue
             used = min(lot.quantity, remaining)
             lot.quantity -= used
             remaining -= used
         self._lots = [lot for lot in self._lots if lot.quantity > 0]
 
+    def release_lot(self, sku: str, lot_code: str, status: str) -> tuple[int, datetime, str | None]:
+        """Eşleşen partiyi raftan bütün olarak çıkarır."""
+
+        for index, lot in enumerate(self._lots):
+            if lot.sku == sku and lot.lot_code == lot_code and lot.status == status and lot.quantity > 0:
+                self._lots.pop(index)
+                return lot.quantity, lot.received_at, lot.expires_on
+        raise ValueError(f"{self._shelf_id} rafında {sku} / {lot_code} partisi yok")
+
+    def entries(self) -> tuple[ShelfStock, ...]:
+        """Her mal girişi ayrı satırdır. Kayıt ve FIFO bu listeyi kullanır."""
+
+        return tuple(self._stock(lot) for lot in self._lots)
+
+    def sellable_stocks(self) -> tuple[ShelfStock, ...]:
+        """Yalnızca satılabilir partiler. SKU başına tek satır, en eski giriş."""
+
+        return self._grouped(status="available")
+
     def stocks(self) -> tuple[ShelfStock, ...]:
         """SKU başına tek satır. Sıra sözü yoktur; en eski giriş tarihi yazılır."""
 
+        return self._grouped(status=None)
+
+    def _grouped(self, *, status: str | None) -> tuple[ShelfStock, ...]:
         grouped: dict[str, list[_Lot]] = {}
         for lot in self._lots:
+            if status is not None and lot.status != status:
+                continue
             grouped.setdefault(lot.sku, []).append(lot)
         return tuple(
             ShelfStock(
@@ -134,8 +175,22 @@ class Shelf:
                 received_at=min(lot.received_at for lot in lots),
                 aisle=self._aisle,
                 bay=self._bay,
+                status=status or "available",
             )
             for sku, lots in grouped.items()
+        )
+
+    def _stock(self, lot: _Lot) -> ShelfStock:
+        return ShelfStock(
+            sku=lot.sku,
+            shelf_id=self._shelf_id,
+            quantity=lot.quantity,
+            received_at=lot.received_at,
+            aisle=self._aisle,
+            bay=self._bay,
+            lot_code=lot.lot_code,
+            expires_on=lot.expires_on,
+            status=lot.status,
         )
 
     def _fits(self, extra_weight: float, extra_volume: float) -> bool:
@@ -143,7 +198,16 @@ class Shelf:
         volume_ok = self.used_volume_m3 + extra_volume <= self._max_volume_m3 + _EPS
         return weight_ok and volume_ok
 
-    def _add_lot(self, product: Product, quantity: int, received_at: datetime) -> None:
+    def _add_lot(
+        self,
+        product: Product,
+        quantity: int,
+        received_at: datetime,
+        *,
+        lot_code: str,
+        expires_on: str | None,
+        status: str,
+    ) -> None:
         self._lots.append(
             _Lot(
                 sku=product.sku,
@@ -151,8 +215,15 @@ class Shelf:
                 unit_weight_kg=product.unit_weight_kg,
                 unit_volume_m3=product.unit_volume_m3,
                 received_at=received_at,
+                lot_code=lot_code.strip(),
+                expires_on=expires_on,
+                status=status,
             )
         )
 
-    def _quantity_of(self, sku: str) -> int:
-        return sum(lot.quantity for lot in self._lots if lot.sku == sku)
+    def _quantity_of(self, sku: str, *, status: str | None = None) -> int:
+        return sum(
+            lot.quantity
+            for lot in self._lots
+            if lot.sku == sku and (status is None or lot.status == status)
+        )
